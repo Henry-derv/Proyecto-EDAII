@@ -15,8 +15,10 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.Timer;
 import javax.swing.JComboBox;
+import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.SwingConstants;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -95,6 +97,7 @@ public final class MainFrame extends JFrame {
         visual.add(graphPanel, BorderLayout.CENTER);
         representationTabs.setBackground(SURFACE);
         representationTabs.setForeground(TEXT);
+        styleTabbedPane(representationTabs);
         representationTabs.addTab("Matriz", new JScrollPane(new JTable()));
         representationTabs.addTab("Lista", new JScrollPane(new JTable()));
         JSplitPane top = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, visual, representationTabs);
@@ -150,7 +153,11 @@ public final class MainFrame extends JFrame {
         bfsChoice.setSelected(true);
         styleRadio(bfsChoice);
         styleRadio(dfsChoice);
-        controls.add(new JLabel("Inicio:"));
+        JLabel startLabel = new JLabel("Inicio:");
+        startLabel.setForeground(TEXT);
+        controls.add(startLabel);
+        startVertex.setBackground(SURFACE);
+        startVertex.setForeground(TEXT);
         controls.add(startVertex);
         controls.add(bfsChoice);
         controls.add(dfsChoice);
@@ -159,6 +166,7 @@ public final class MainFrame extends JFrame {
         controls.add(runTraversal);
         traversalSummary.setForeground(MUTED);
         controls.add(traversalSummary);
+        styleTabbedPane(traversalResults);
         traversalCard.add(controls, BorderLayout.NORTH);
         traversalCard.add(traversalResults, BorderLayout.CENTER);
         processCards.add(traversalCard, "traversal");
@@ -171,6 +179,7 @@ public final class MainFrame extends JFrame {
         graphSummary.setForeground(TEXT);
         controlsKruskal.add(runKruskal);
         controlsKruskal.add(graphSummary);
+        styleTabbedPane(kruskalResults);
         kruskalCard.add(controlsKruskal, BorderLayout.NORTH);
         kruskalCard.add(kruskalResults, BorderLayout.CENTER);
         processCards.add(kruskalCard, "kruskal");
@@ -439,9 +448,16 @@ public final class MainFrame extends JFrame {
         table.setGridColor(new Color(54, 68, 89));
         table.setSelectionBackground(new Color(43, 74, 98));
         table.setSelectionForeground(TEXT);
+        table.getTableHeader().setOpaque(true);
         table.getTableHeader().setBackground(new Color(33, 48, 70));
         table.getTableHeader().setForeground(TEXT);
         table.getTableHeader().setReorderingAllowed(false);
+        DefaultTableCellRenderer headerRenderer = new DefaultTableCellRenderer();
+        headerRenderer.setOpaque(true);
+        headerRenderer.setBackground(new Color(33, 48, 70));
+        headerRenderer.setForeground(TEXT);
+        headerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        table.getTableHeader().setDefaultRenderer(headerRenderer);
         return table;
     }
 
@@ -458,9 +474,18 @@ public final class MainFrame extends JFrame {
         JButton button = new JButton(label);
         button.setForeground(primary ? BACKGROUND : TEXT);
         button.setBackground(primary ? ACCENT : new Color(39, 54, 77));
+        button.setUI(new BasicButtonUI());
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
         button.setFocusPainted(false);
         button.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
         return button;
+    }
+
+    private void styleTabbedPane(JTabbedPane tabbedPane) {
+        tabbedPane.setOpaque(true);
+        tabbedPane.setBackground(SURFACE);
+        tabbedPane.setForeground(TEXT);
     }
 
     private void styleRadio(JRadioButton radio) {
