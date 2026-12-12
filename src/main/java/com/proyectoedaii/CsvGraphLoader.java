@@ -18,16 +18,18 @@ public final class CsvGraphLoader {
             String line;
             int lineNumber = 0;
             char delimiter = ',';
+            boolean delimiterSelected = false;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
-                if (lineNumber == 1 && line.startsWith("\uFEFF")) {
+                if (!delimiterSelected && line.startsWith("\uFEFF")) {
                     line = line.substring(1);
                 }
                 if (line.isBlank()) {
                     continue;
                 }
-                if (lineNumber == 1 && line.indexOf(';') >= 0 && line.indexOf(';') > line.indexOf(',')) {
-                    delimiter = ';';
+                if (!delimiterSelected) {
+                    delimiter = detectDelimiter(line);
+                    delimiterSelected = true;
                 }
                 List<String> fields = parseLine(line, delimiter, lineNumber);
                 if (isHeader(fields)) {
@@ -56,6 +58,27 @@ public final class CsvGraphLoader {
             throw new IOException("El CSV no contiene aristas.");
         }
         return new GraphModel(edges);
+    }
+
+    private static char detectDelimiter(String line) {
+        int commas = 0;
+        int semicolons = 0;
+        boolean quoted = false;
+        for (int i = 0; i < line.length(); i++) {
+            char current = line.charAt(i);
+            if (current == '"') {
+                if (quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    i++;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (!quoted && current == ',') {
+                commas++;
+            } else if (!quoted && current == ';') {
+                semicolons++;
+            }
+        }
+        return semicolons > commas ? ';' : ',';
     }
 
     private static boolean isHeader(List<String> fields) {

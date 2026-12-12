@@ -7,7 +7,13 @@ import java.util.List;
 import java.util.Map;
 
 public final class GraphModel {
-    public record Edge(String from, String to, int weight) {}
+    public record Edge(String from, String to, int weight) {
+        public Edge {
+            if (from == null || from.isBlank() || to == null || to.isBlank()) {
+                throw new IllegalArgumentException("Los extremos de una arista deben ser vértices no vacíos.");
+            }
+        }
+    }
 
     private final List<String> vertices;
     private final List<Edge> edges;
@@ -85,6 +91,9 @@ public final class GraphModel {
         for (Edge edge : edges) {
             int from = indexOf(edge.from());
             int to = indexOf(edge.to());
+            if (from == to) {
+                continue;
+            }
             if (matrix[from][to] == null || edge.weight() < matrix[from][to]) {
                 matrix[from][to] = edge.weight();
                 matrix[to][from] = edge.weight();
