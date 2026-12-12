@@ -10,7 +10,8 @@ import java.util.Map;
 import java.util.Set;
 
 public final class GraphAlgorithms {
-    public record BfsStep(int number, String current, List<String> queue, List<String> visited) {}
+    public record BfsStep(int number, String current, List<String> queue, List<String> discovered,
+                          List<String> visited) {}
     public record BfsResult(List<String> order, List<BfsStep> steps) {}
     public record DfsEvent(int number, String action, String vertex, List<String> discovered,
                            List<String> finished) {}
@@ -18,7 +19,7 @@ public final class GraphAlgorithms {
     public record DfsResult(List<String> order, List<DfsEvent> events, List<DfsRow> relation) {}
     public record KruskalStep(int number, GraphModel.Edge edge, boolean accepted, int components) {}
     public record KruskalResult(List<GraphModel.Edge> selected, List<KruskalStep> steps,
-                                int totalWeight, int components) {}
+                                long totalWeight, int components) {}
 
     private GraphAlgorithms() {}
 
@@ -34,15 +35,18 @@ public final class GraphAlgorithms {
             int current = queue.remove();
             String currentName = graph.vertices().get(current);
             order.add(currentName);
+            List<String> discoveredNow = new ArrayList<>();
             for (String neighborName : graph.neighborsOf(currentName)) {
                 int neighbor = graph.indexOf(neighborName);
                 if (!visited[neighbor]) {
                     visited[neighbor] = true;
                     queue.add(neighbor);
+                    discoveredNow.add(neighborName);
                 }
             }
             steps.add(new BfsStep(steps.size() + 1, currentName,
-                    queue.stream().map(graph.vertices()::get).toList(), visitedNames(graph, visited)));
+                    queue.stream().map(graph.vertices()::get).toList(), List.copyOf(discoveredNow),
+                    visitedNames(graph, visited)));
         }
         return new BfsResult(List.copyOf(order), List.copyOf(steps));
     }
@@ -117,7 +121,7 @@ public final class GraphAlgorithms {
         DisjointSet sets = new DisjointSet(graph.vertexCount());
         List<GraphModel.Edge> selected = new ArrayList<>();
         List<KruskalStep> steps = new ArrayList<>();
-        int total = 0;
+        long total = 0;
         for (GraphModel.Edge edge : sortedEdges) {
             boolean accepted = sets.union(graph.indexOf(edge.from()), graph.indexOf(edge.to()));
             if (accepted) {

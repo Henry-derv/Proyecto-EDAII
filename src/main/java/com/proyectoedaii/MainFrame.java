@@ -39,16 +39,15 @@ public final class MainFrame extends JFrame {
     private final JPanel processCards = new JPanel(new CardLayout());
     private final GraphPanel graphPanel = new GraphPanel();
     private final JTabbedPane representationTabs = new JTabbedPane();
-    private final JTabbedPane resultTabs = new JTabbedPane();
+    private final JTabbedPane traversalResults = new JTabbedPane();
+    private final JTabbedPane kruskalResults = new JTabbedPane();
     private final JLabel fileStatus = new JLabel("Sin archivo cargado");
     private final JLabel graphSummary = new JLabel(" ");
+    private final JLabel traversalSummary = new JLabel(" ");
     private final JComboBox<String> startVertex = new JComboBox<>();
     private final JRadioButton bfsChoice = new JRadioButton("BFS · amplitud");
     private final JRadioButton dfsChoice = new JRadioButton("DFS · profundidad");
-    private JTable traceTable = new JTable();
-    private JTable secondaryTable = new JTable();
     private GraphModel graph;
-    private String currentModule = "load";
     private List<String> currentTraversal = List.of();
     private List<GraphModel.Edge> highlightedEdges = List.of();
 
@@ -102,6 +101,7 @@ public final class MainFrame extends JFrame {
         top.setBackground(BACKGROUND);
         workspace.add(top, BorderLayout.CENTER);
         processCards.setBackground(SURFACE);
+        processCards.setPreferredSize(new Dimension(100, 300));
         workspace.add(processCards, BorderLayout.SOUTH);
         return workspace;
     }
@@ -155,8 +155,10 @@ public final class MainFrame extends JFrame {
         JButton runTraversal = button("▶  Recorrer", true);
         runTraversal.addActionListener(event -> runTraversal());
         controls.add(runTraversal);
+        traversalSummary.setForeground(MUTED);
+        controls.add(traversalSummary);
         traversalCard.add(controls, BorderLayout.NORTH);
-        traversalCard.add(resultTabs, BorderLayout.CENTER);
+        traversalCard.add(traversalResults, BorderLayout.CENTER);
         processCards.add(traversalCard, "traversal");
 
         JPanel kruskalCard = panel(new BorderLayout(10, 10));
@@ -168,12 +170,11 @@ public final class MainFrame extends JFrame {
         controlsKruskal.add(runKruskal);
         controlsKruskal.add(graphSummary);
         kruskalCard.add(controlsKruskal, BorderLayout.NORTH);
-        kruskalCard.add(resultTabs, BorderLayout.CENTER);
+        kruskalCard.add(kruskalResults, BorderLayout.CENTER);
         processCards.add(kruskalCard, "kruskal");
     }
 
     private void setModule(String module) {
-        currentModule = module;
         ((CardLayout) processCards.getLayout()).show(processCards, module);
         if (graph != null) {
             clearAlgorithmResults();
@@ -236,15 +237,15 @@ public final class MainFrame extends JFrame {
             List<String> entries = new ArrayList<>();
             for (GraphModel.Edge edge : graph.edges()) {
                 if (edge.from().equals(vertices.get(i))) {
-                    entries.add(edge.to() + " (" + edge.weight() + ")");
+                    entries.add(unweighted ? edge.to() : edge.to() + " (" + edge.weight() + ")");
                 } else if (edge.to().equals(vertices.get(i))) {
-                    entries.add(edge.from() + " (" + edge.weight() + ")");
+                    entries.add(unweighted ? edge.from() : edge.from() + " (" + edge.weight() + ")");
                 }
             }
             listData[i][0] = vertices.get(i);
             listData[i][1] = entries.isEmpty() ? "—" : String.join(", ", entries);
         }
-        JTable listTable = table(listData, new String[]{"Vértice", "Adyacentes (peso)"});
+        JTable listTable = table(listData, new String[]{"Vértice", unweighted ? "Adyacentes" : "Adyacentes (peso)"});
         representationTabs.setComponentAt(0, new JScrollPane(matrixTable));
         representationTabs.setTitleAt(0, unweighted ? "Matriz 0/1" : "Matriz de pesos");
         representationTabs.setComponentAt(1, new JScrollPane(listTable));
@@ -263,19 +264,19 @@ public final class MainFrame extends JFrame {
         highlightedEdges = List.of();
         if (bfsChoice.isSelected()) {
             GraphAlgorithms.BfsResult result = GraphAlgorithms.breadthFirst(graph, start);
-            Object[][] trace = new Object[result.steps().size()][4];
+            Object[][] trace = new Object[result.steps().size()][5];
             for (int i = 0; i < result.steps().size(); i++) {
                 GraphAlgorithms.BfsStep step = result.steps().get(i);
                 trace[i] = new Object[]{step.number(), step.current(), String.join(" → ", step.queue()),
-                        String.join(", ", step.visited())};
+                        String.join(", ", step.discovered()), String.join(", ", step.visited())};
             }
-            resultTabs.removeAll();
-            resultTabs.addTab("Matriz FIFO · BFS", new JScrollPane(table(trace,
-                    new String[]{"Paso", "Sale de FIFO", "Cola después de procesar", "Visitados"})));
-            resultTabs.addTab("Matriz recorrida · BFS", new JScrollPane(createVisitMatrix(result.order())));
+            traversalResults.removeAll();
+            traversalResults.addTab("Matriz FIFO · BFS", new JScrollPane(table(trace,
+                    new String[]{"Paso", "Sale de FIFO", "Cola después de procesar", "Descubiertos ahora", "Visitados"})));
+            traversalResults.addTab("Matriz recorrida · BFS", new JScrollPane(createVisitMatrix(result.order())));
             currentTraversal = result.order();
             List<String> unreachable = graph.vertices().stream().filter(vertex -> !result.order().contains(vertex)).toList();
-            graphSummary.setText("Recorrido: " + String.join(" → ", result.order())
+            traversalSummary.setText("Recorrido: " + String.join(" → ", result.order())
                     + (unreachable.isEmpty() ? "" : " · No alcanzables: " + String.join(", ", unreachable)));
         } else {
             GraphAlgorithms.DfsResult result = GraphAlgorithms.depthFirst(graph, start);
@@ -290,13 +291,13 @@ public final class MainFrame extends JFrame {
                 GraphAlgorithms.DfsRow row = result.relation().get(i);
                 relation[i] = new Object[]{row.vertex(), row.parent(), row.discovery(), row.finish(), row.component()};
             }
-            resultTabs.removeAll();
-            resultTabs.addTab("Matriz DFS completa", new JScrollPane(table(events,
+            traversalResults.removeAll();
+            traversalResults.addTab("Matriz DFS completa", new JScrollPane(table(events,
                     new String[]{"Paso", "Evento", "Vértice", "Descubiertos", "Finalizados"})));
-            resultTabs.addTab("Matriz de relación DFS", new JScrollPane(table(relation,
+            traversalResults.addTab("Matriz de relación DFS", new JScrollPane(table(relation,
                     new String[]{"Vértice", "Padre", "Descubrimiento", "Finalización", "Componente"})));
             currentTraversal = result.order();
-            graphSummary.setText("Orden DFS: " + String.join(" → ", result.order()));
+            traversalSummary.setText("Orden DFS: " + String.join(" → ", result.order()));
         }
         graphPanel.setGraph(graph, currentTraversal, highlightedEdges, false);
     }
@@ -332,10 +333,10 @@ public final class MainFrame extends JFrame {
                     step.edge().weight(), step.accepted() ? "Aceptada" : "Rechazada · ciclo",
                     step.components()};
         }
-        resultTabs.removeAll();
-        resultTabs.addTab("Matriz de resolución · Kruskal", new JScrollPane(table(trace,
+        kruskalResults.removeAll();
+        kruskalResults.addTab("Resolución · Kruskal", new JScrollPane(table(trace,
                 new String[]{"Paso", "Arista", "Peso", "Decisión", "Componentes"})));
-        resultTabs.addTab("Matriz del bosque", new JScrollPane(createForestMatrix(result.selected())));
+        kruskalResults.addTab("Matriz del bosque", new JScrollPane(createForestMatrix(result.selected())));
         highlightedEdges = result.selected();
         currentTraversal = List.of();
         graphPanel.setGraph(graph, currentTraversal, highlightedEdges, true);
@@ -367,8 +368,10 @@ public final class MainFrame extends JFrame {
     }
 
     private void clearAlgorithmResults() {
-        resultTabs.removeAll();
+        traversalResults.removeAll();
+        kruskalResults.removeAll();
         graphSummary.setText(" ");
+        traversalSummary.setText(" ");
         currentTraversal = List.of();
         highlightedEdges = List.of();
     }

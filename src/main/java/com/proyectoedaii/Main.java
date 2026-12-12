@@ -11,7 +11,6 @@ public final class Main {
             try {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
             } catch (Exception ignored) {
-                // Mantener el tema predeterminado si el sistema no tiene un tema compatible.
             }
             new MainFrame().setVisible(true);
         });
