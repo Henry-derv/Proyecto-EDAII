@@ -13,6 +13,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.Timer;
 import javax.swing.JComboBox;
 import javax.swing.SwingConstants;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -50,6 +51,7 @@ public final class MainFrame extends JFrame {
     private GraphModel graph;
     private List<String> currentTraversal = List.of();
     private List<GraphModel.Edge> highlightedEdges = List.of();
+    private Timer animationTimer;
 
     public MainFrame() {
         super("GraphLab · Estructuras de datos");
@@ -175,6 +177,7 @@ public final class MainFrame extends JFrame {
     }
 
     private void setModule(String module) {
+        stopAnimation();
         ((CardLayout) processCards.getLayout()).show(processCards, module);
         if (graph != null) {
             clearAlgorithmResults();
@@ -193,6 +196,7 @@ public final class MainFrame extends JFrame {
         Path path = chooser.getSelectedFile().toPath();
         try {
             GraphModel loaded = CsvGraphLoader.load(path);
+            stopAnimation();
             graph = loaded;
             fileStatus.setText(path.getFileName() + " · " + graph.vertexCount() + " vértices");
             startVertex.removeAllItems();
@@ -299,7 +303,7 @@ public final class MainFrame extends JFrame {
             currentTraversal = result.order();
             traversalSummary.setText("Orden DFS: " + String.join(" → ", result.order()));
         }
-        graphPanel.setGraph(graph, currentTraversal, highlightedEdges, false);
+        animateTraversal(currentTraversal);
     }
 
     private JTable createVisitMatrix(List<String> order) {
@@ -339,7 +343,7 @@ public final class MainFrame extends JFrame {
         kruskalResults.addTab("Matriz del bosque", new JScrollPane(createForestMatrix(result.selected())));
         highlightedEdges = result.selected();
         currentTraversal = List.of();
-        graphPanel.setGraph(graph, currentTraversal, highlightedEdges, true);
+        animateEdges(highlightedEdges);
         graphSummary.setText((result.components() == 1 ? "Árbol de expansión mínimo" : "Bosque de expansión mínimo")
                 + " · " + result.selected().size() + " aristas · Peso total: " + result.totalWeight());
     }
@@ -374,6 +378,45 @@ public final class MainFrame extends JFrame {
         traversalSummary.setText(" ");
         currentTraversal = List.of();
         highlightedEdges = List.of();
+    }
+
+    private void animateTraversal(List<String> vertices) {
+        stopAnimation();
+        graphPanel.setGraph(graph, List.of(), List.of(), false);
+        int[] visible = {0};
+        animationTimer = new Timer(260, event -> {
+            visible[0]++;
+            graphPanel.setGraph(graph, vertices.subList(0, visible[0]), List.of(), false);
+            if (visible[0] >= vertices.size()) {
+                stopAnimation();
+            }
+        });
+        if (!vertices.isEmpty()) {
+            animationTimer.start();
+        }
+    }
+
+    private void animateEdges(List<GraphModel.Edge> edges) {
+        stopAnimation();
+        graphPanel.setGraph(graph, List.of(), List.of(), true);
+        int[] visible = {0};
+        animationTimer = new Timer(300, event -> {
+            visible[0]++;
+            graphPanel.setGraph(graph, List.of(), edges.subList(0, visible[0]), true);
+            if (visible[0] >= edges.size()) {
+                stopAnimation();
+            }
+        });
+        if (!edges.isEmpty()) {
+            animationTimer.start();
+        }
+    }
+
+    private void stopAnimation() {
+        if (animationTimer != null) {
+            animationTimer.stop();
+            animationTimer = null;
+        }
     }
 
     private void showNeedGraph() {
