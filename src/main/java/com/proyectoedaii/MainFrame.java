@@ -30,6 +30,11 @@ import java.awt.GridLayout;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.Collections;
 
 public final class MainFrame extends JFrame {
     private static final Color BACKGROUND = new Color(12, 19, 33);
@@ -119,6 +124,7 @@ public final class MainFrame extends JFrame {
         addNavigationButton("01  Cargar CSV", "load");
         addNavigationButton("02  Recorridos DFS / BFS", "traversal");
         addNavigationButton("03  Kruskal", "kruskal");
+        addNavigationButton("04  Prim", "prim");
         JLabel note = new JLabel("<html><div style='width:150px'>Grafo no dirigido<br>DFS y BFS ignoran pesos<br>Kruskal usa los pesos</div></html>");
         note.setForeground(MUTED);
         note.setBorder(BorderFactory.createEmptyBorder(16, 8, 8, 8));
@@ -183,6 +189,22 @@ public final class MainFrame extends JFrame {
         kruskalCard.add(controlsKruskal, BorderLayout.NORTH);
         kruskalCard.add(kruskalResults, BorderLayout.CENTER);
         processCards.add(kruskalCard, "kruskal");
+        
+        // Módulo de Prim (pendiente de implementación)
+        JPanel primCard = panel(new BorderLayout(10, 10));
+        primCard.setBorder(
+            BorderFactory.createEmptyBorder(15, 18, 15, 18)
+        );
+        JLabel primMessage = new JLabel(
+            "<html><div style='text-align:center;'>"
+            + "<h2>Algoritmo de Prim</h2>"
+            + "<p>Esta funcionalidad estará disponible próximamente </p>"
+            + "</div></html>",
+            SwingConstants.CENTER
+        );
+        primMessage.setForeground(TEXT);
+        primCard.add(primMessage, BorderLayout.CENTER);
+        processCards.add(primCard, "prim");
     }
 
     private void setModule(String module) {
@@ -287,6 +309,7 @@ public final class MainFrame extends JFrame {
             traversalResults.addTab("Matriz FIFO · BFS", new JScrollPane(table(trace,
                     new String[]{"Paso", "Sale de FIFO", "Cola después de procesar", "Descubiertos ahora", "Visitados"})));
             traversalResults.addTab("Matriz recorrida · BFS", new JScrollPane(createVisitMatrix(result.order())));
+            traversalResults.addTab("Regresiones · BFS", new JScrollPane(createBfsRegressions(result, start)));
             currentTraversal = result.order();
             List<String> unreachable = graph.vertices().stream().filter(vertex -> !result.order().contains(vertex)).toList();
             traversalSummary.setText("Recorrido: " + String.join(" → ", result.order())
@@ -332,6 +355,81 @@ public final class MainFrame extends JFrame {
         }
         return table(data, columns);
     }
+    
+    
+    private JTable createBfsRegressions(GraphAlgorithms. BfsResult result, String start) {
+        // Guardar el padre de cada vertice
+        Map<String, String> parents = new HashMap<>();
+        // Identificar vertices que tienen hijos
+        Set<String> verticesWithChildren = new HashSet<>();
+        // Reconstruir las relaciones padre-hijo
+        for (GraphAlgorithms.BfsStep step : result.steps()) {
+            String current = step.current();
+            for (String discovered : step.discovered()) {
+                parents.put(discovered, current);
+                verticesWithChildren.add(current);
+            }
+        }
+        // Identificar las hojas del arbol BFS
+        List<String> leaves = new ArrayList<>();
+        for (String vertex : result.order()) {
+            if (!verticesWithChildren.contains(vertex)) {
+                leaves.add(vertex);
+            }
+        }
+        // Columnas de la tabla
+        String[] columns = {
+            "Hoja",
+            "Distancia",
+            "Regresion",
+            "Recorrido",
+            "Nomenclatura S-G"
+        };
+        Object[][] data = new Object[leaves.size()][5];
+        // Calcular la regresion para cada hoja
+        for (int i = 0; i < leaves.size(); i++) {
+            String leaf = leaves.get(i);
+            List<String> regression = new ArrayList<>();
+            String current = leaf;
+            // Recorrer desde la hoja hasta el origen
+            while (current != null) {
+                regression.add(current);
+                current = parents.get(current);
+            }
+            // Obtener el recorrido desde el origen
+            List<String> forward = new ArrayList<>(regression);
+            Collections.reverse(forward);
+            // Distancia en numero de aristas
+            int distance = forward.size() - 1;
+            // Construir la nomenclatura S-G
+            List<String> nomenclature = new ArrayList<>();
+            for (int j = 0; j < forward.size(); j++) {
+                if (j == 0) {
+                    nomenclature.add("S");
+                } else if (j == forward.size() - 1) {
+                    nomenclature.add("G");
+                } else {
+                    nomenclature.add(forward.get(j));
+                }
+            }
+            // Caso especial: el origen es el unico vertice alcanzado
+            if (forward.size() == 1) {
+                nomenclature.clear();
+                nomenclature.add("S = G");
+            }
+            // Notacion de distancia
+            String distanceLabel =
+                    "d_" + String.join("", forward) + " = " + distance;
+            // Guardar resultados
+            data[i][0] = leaf;
+            data[i][1] = distanceLabel;
+            data[i][2] = String.join(" → ", regression);
+            data[i][3] = String.join(" → ", forward);
+            data[i][4] = String.join(" → ", nomenclature);
+        }
+        return table(data, columns);
+    }
+    
 
     private void runKruskal() {
         if (graph == null) {
