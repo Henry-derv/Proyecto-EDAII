@@ -66,20 +66,25 @@ public final class GraphPanel extends JPanel {
         }
         Set<String> emphasized = new HashSet<>();
         for (GraphModel.Edge edge : highlightedEdges) {
-            emphasized.add(edgeKey(edge.from(), edge.to()));
+            emphasized.add(edgeKey(edge));
         }
-        for (GraphModel.Edge edge : graph.edges()) {
-            int from = graph.indexOf(edge.from());
-            int to = graph.indexOf(edge.to());
-            boolean highlighted = emphasized.contains(edgeKey(edge.from(), edge.to()));
-            g.setColor(highlighted ? VISITED : EDGE);
-            g.setStroke(new BasicStroke(highlighted ? 3f : 1.5f));
-            g.drawLine(x[from], y[from], x[to], y[to]);
-            if (showWeights) {
-                g.setColor(TEXT);
-                g.setFont(getFont().deriveFont(Font.BOLD, 12f));
-                g.drawString(Integer.toString(edge.weight()), (x[from] + x[to]) / 2 + 3,
-                        (y[from] + y[to]) / 2 - 3);
+        for (int pass = 0; pass < 2; pass++) {
+            for (GraphModel.Edge edge : graph.edges()) {
+                int from = graph.indexOf(edge.from());
+                int to = graph.indexOf(edge.to());
+                boolean highlighted = emphasized.contains(edgeKey(edge));
+                if (highlighted != (pass == 1)) {
+                    continue;
+                }
+                g.setColor(highlighted ? VISITED : EDGE);
+                g.setStroke(new BasicStroke(highlighted ? 3f : 1.5f));
+                g.drawLine(x[from], y[from], x[to], y[to]);
+                if (showWeights) {
+                    g.setColor(TEXT);
+                    g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+                    g.drawString(Integer.toString(edge.weight()), (x[from] + x[to]) / 2 + 3,
+                            (y[from] + y[to]) / 2 - 3);
+                }
             }
         }
         for (int i = 0; i < count; i++) {
@@ -96,7 +101,10 @@ public final class GraphPanel extends JPanel {
         g.dispose();
     }
 
-    private static String edgeKey(String from, String to) {
-        return from.compareTo(to) <= 0 ? from + "\u0000" + to : to + "\u0000" + from;
+    private static String edgeKey(GraphModel.Edge edge) {
+        String endpoints = edge.from().compareTo(edge.to()) <= 0
+                ? edge.from() + "\u0000" + edge.to()
+                : edge.to() + "\u0000" + edge.from();
+        return endpoints + "\u0000" + edge.weight();
     }
 }

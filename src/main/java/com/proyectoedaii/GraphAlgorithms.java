@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 
 public final class GraphAlgorithms {
@@ -20,6 +21,9 @@ public final class GraphAlgorithms {
     public record KruskalStep(int number, GraphModel.Edge edge, boolean accepted, int components) {}
     public record KruskalResult(List<GraphModel.Edge> selected, List<KruskalStep> steps,
                                 long totalWeight, int components) {}
+    public record PrimStep(int number, String vertex, GraphModel.Edge edge, boolean startsComponent) {}
+    public record PrimResult(List<GraphModel.Edge> selected, List<PrimStep> steps,
+                             long totalWeight, int components) {}
 
     private GraphAlgorithms() {}
 
@@ -131,6 +135,65 @@ public final class GraphAlgorithms {
             steps.add(new KruskalStep(steps.size() + 1, edge, accepted, sets.components()));
         }
         return new KruskalResult(List.copyOf(selected), List.copyOf(steps), total, sets.components());
+    }
+
+    public static PrimResult prim(GraphModel graph, String start) {
+        int startIndex = graph.indexOf(start);
+        int count = graph.vertexCount();
+        boolean[] included = new boolean[count];
+        List<List<GraphModel.Edge>> incidentEdges = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            incidentEdges.add(new ArrayList<>());
+        }
+        for (GraphModel.Edge edge : graph.edges()) {
+            int from = graph.indexOf(edge.from());
+            int to = graph.indexOf(edge.to());
+            if (from != to) {
+                incidentEdges.get(from).add(edge);
+                incidentEdges.get(to).add(edge);
+            }
+        }
+
+        Comparator<GraphModel.Edge> edgeOrder = Comparator.comparingInt(GraphModel.Edge::weight)
+                .thenComparing(edge -> edge.from().compareTo(edge.to()) <= 0 ? edge.from() : edge.to())
+                .thenComparing(edge -> edge.from().compareTo(edge.to()) <= 0 ? edge.to() : edge.from());
+        PriorityQueue<GraphModel.Edge> candidates = new PriorityQueue<>(edgeOrder);
+        List<GraphModel.Edge> selected = new ArrayList<>();
+        List<PrimStep> steps = new ArrayList<>();
+        long total = 0;
+        int components = 0;
+
+        for (int offset = 0; offset < count; offset++) {
+            int root = offset == 0 ? startIndex : (offset <= startIndex ? offset - 1 : offset);
+            if (included[root]) {
+                continue;
+            }
+            components++;
+            included[root] = true;
+            steps.add(new PrimStep(steps.size() + 1, graph.vertices().get(root), null, true));
+            addIncidentEdges(root, incidentEdges, candidates);
+
+            while (!candidates.isEmpty()) {
+                GraphModel.Edge edge = candidates.remove();
+                int from = graph.indexOf(edge.from());
+                int to = graph.indexOf(edge.to());
+                if (included[from] == included[to]) {
+                    continue;
+                }
+                int next = included[from] ? to : from;
+                included[next] = true;
+                selected.add(edge);
+                total += edge.weight();
+                steps.add(new PrimStep(steps.size() + 1, graph.vertices().get(next), edge, false));
+                addIncidentEdges(next, incidentEdges, candidates);
+            }
+        }
+        return new PrimResult(List.copyOf(selected), List.copyOf(steps), total, components);
+    }
+
+    private static void addIncidentEdges(int vertex, List<List<GraphModel.Edge>> incidentEdges,
+                                         PriorityQueue<GraphModel.Edge> candidates) {
+        candidates.addAll(incidentEdges.get(vertex));
     }
 
     private static DfsEvent dfsEvent(int number, String action, int vertex, GraphModel graph,
