@@ -14,7 +14,7 @@ public final class GraphModel {
             }
         }
     }
-
+//comment
     private final List<String> vertices;
     private final List<Edge> edges;
     private final Map<String, Integer> indices;
