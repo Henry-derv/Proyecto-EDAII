@@ -49,10 +49,13 @@ public final class MainFrame extends JFrame {
     private final JTabbedPane representationTabs = new JTabbedPane();
     private final JTabbedPane traversalResults = new JTabbedPane();
     private final JTabbedPane kruskalResults = new JTabbedPane();
+    private final JTabbedPane primResults = new JTabbedPane();
     private final JLabel fileStatus = new JLabel("Sin archivo cargado");
     private final JLabel graphSummary = new JLabel(" ");
     private final JLabel traversalSummary = new JLabel(" ");
     private final JComboBox<String> startVertex = new JComboBox<>();
+    private final JComboBox<String> primStartVertex = new JComboBox<>();
+    private final JLabel primSummary = new JLabel(" ");
     private final JRadioButton bfsChoice = new JRadioButton("BFS · amplitud");
     private final JRadioButton dfsChoice = new JRadioButton("DFS · profundidad");
     private GraphModel graph;
@@ -125,7 +128,7 @@ public final class MainFrame extends JFrame {
         addNavigationButton("02  Recorridos DFS / BFS", "traversal");
         addNavigationButton("03  Kruskal", "kruskal");
         addNavigationButton("04  Prim", "prim");
-        JLabel note = new JLabel("<html><div style='width:150px'>Grafo no dirigido<br>DFS y BFS ignoran pesos<br>Kruskal usa los pesos</div></html>");
+        JLabel note = new JLabel("<html><div style='width:150px'>Grafo no dirigido<br>DFS y BFS ignoran pesos<br>Kruskal y Prim usan pesos</div></html>");
         note.setForeground(MUTED);
         note.setBorder(BorderFactory.createEmptyBorder(16, 8, 8, 8));
         sidebar.add(note);
@@ -190,20 +193,23 @@ public final class MainFrame extends JFrame {
         kruskalCard.add(kruskalResults, BorderLayout.CENTER);
         processCards.add(kruskalCard, "kruskal");
         
-        // Módulo de Prim (pendiente de implementación)
         JPanel primCard = panel(new BorderLayout(10, 10));
-        primCard.setBorder(
-            BorderFactory.createEmptyBorder(15, 18, 15, 18)
-        );
-        JLabel primMessage = new JLabel(
-            "<html><div style='text-align:center;'>"
-            + "<h2>Algoritmo de Prim</h2>"
-            + "<p>Esta funcionalidad estará disponible próximamente </p>"
-            + "</div></html>",
-            SwingConstants.CENTER
-        );
-        primMessage.setForeground(TEXT);
-        primCard.add(primMessage, BorderLayout.CENTER);
+        primCard.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        JPanel controlsPrim = panel(new FlowLayout(FlowLayout.LEFT, 10, 3));
+        JLabel primStartLabel = new JLabel("Inicio:");
+        primStartLabel.setForeground(TEXT);
+        JButton runPrim = button("▶  Resolver Prim", true);
+        runPrim.addActionListener(event -> runPrim());
+        primSummary.setForeground(TEXT);
+        primStartVertex.setBackground(SURFACE);
+        primStartVertex.setForeground(TEXT);
+        controlsPrim.add(primStartLabel);
+        controlsPrim.add(primStartVertex);
+        controlsPrim.add(runPrim);
+        controlsPrim.add(primSummary);
+        styleTabbedPane(primResults);
+        primCard.add(controlsPrim, BorderLayout.NORTH);
+        primCard.add(primResults, BorderLayout.CENTER);
         processCards.add(primCard, "prim");
     }
 
@@ -213,7 +219,8 @@ public final class MainFrame extends JFrame {
         if (graph != null) {
             clearAlgorithmResults();
             updateRepresentations(module.equals("traversal"));
-            graphPanel.setGraph(graph, List.of(), List.of(), module.equals("kruskal"));
+            graphPanel.setGraph(graph, List.of(), List.of(),
+                    module.equals("kruskal") || module.equals("prim"));
         }
     }
 
@@ -231,7 +238,9 @@ public final class MainFrame extends JFrame {
             graph = loaded;
             fileStatus.setText(path.getFileName() + " · " + graph.vertexCount() + " vértices");
             startVertex.removeAllItems();
+            primStartVertex.removeAllItems();
             graph.vertices().forEach(startVertex::addItem);
+            graph.vertices().forEach(primStartVertex::addItem);
             clearAlgorithmResults();
             updateRepresentations(false);
             graphPanel.setGraph(graph, List.of(), List.of(), false);
@@ -455,6 +464,36 @@ public final class MainFrame extends JFrame {
                 + " · " + result.selected().size() + " aristas · Peso total: " + result.totalWeight());
     }
 
+    private void runPrim() {
+        if (graph == null) {
+            showNeedGraph();
+            return;
+        }
+        String start = (String) primStartVertex.getSelectedItem();
+        if (start == null) {
+            return;
+        }
+        GraphAlgorithms.PrimResult result = GraphAlgorithms.prim(graph, start);
+        Object[][] trace = new Object[result.steps().size()][3];
+        for (int i = 0; i < result.steps().size(); i++) {
+            GraphAlgorithms.PrimStep step = result.steps().get(i);
+            trace[i] = new Object[]{step.number(),
+                    step.vertex() + (step.startsComponent() ? " (inicio)" : ""),
+                    step.edge() == null ? "—"
+                            : step.edge().from() + " — " + step.edge().to() + " (" + step.edge().weight() + ")"};
+        }
+        primResults.removeAll();
+        primResults.addTab("Resolución · Prim", new JScrollPane(table(trace,
+                new String[]{"Pasos", "Vértices", "Aristas"})));
+        primResults.addTab("Matriz del bosque", new JScrollPane(createForestMatrix(result.selected())));
+        highlightedEdges = result.selected();
+        currentTraversal = List.of();
+        animateEdges(highlightedEdges);
+        String resultType = result.components() == 1 ? "Árbol de expansión mínimo" : "Bosque de expansión mínimo";
+        primSummary.setText(resultType + " · " + result.selected().size()
+                + " aristas · Peso total: " + result.totalWeight());
+    }
+
     private JTable createForestMatrix(List<GraphModel.Edge> selected) {
         int count = graph.vertexCount();
         Object[][] data = new Object[count][count + 1];
@@ -481,8 +520,10 @@ public final class MainFrame extends JFrame {
     private void clearAlgorithmResults() {
         traversalResults.removeAll();
         kruskalResults.removeAll();
+        primResults.removeAll();
         graphSummary.setText(" ");
         traversalSummary.setText(" ");
+        primSummary.setText(" ");
         currentTraversal = List.of();
         highlightedEdges = List.of();
     }
